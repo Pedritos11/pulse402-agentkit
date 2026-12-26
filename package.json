@@ -1,0 +1,62 @@
+{
+  "name": "pulse402-agentkit",
+  "version": "0.1.0",
+  "description": "Coinbase AgentKit action provider for Pulse402 (https://api.pulse402.com): pump.fun risk signals and Polymarket/Kalshi prediction-market data, paid per call via x402 USDC on Base.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "pretest": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "agentkit",
+    "coinbase",
+    "x402",
+    "pulse402",
+    "pump.fun",
+    "solana",
+    "polymarket",
+    "kalshi",
+    "prediction-markets",
+    "base",
+    "usdc",
+    "ai-agents"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Pedritos11/pulse402-agentkit.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "homepage": "https://api.pulse402.com",
+  "dependencies": {
+    "@x402/core": "^2.35.0",
+    "@x402/evm": "^2.35.0",
+    "reflect-metadata": "^0.2.2",
+    "viem": "^2.38.3",
+    "zod": "^3.25.76"
+  },
+  "peerDependencies": {
+    "@coinbase/agentkit": "^0.10.4"
+  },
+  "devDependencies": {
+    "@coinbase/agentkit": "^0.10.4",
+    "typescript": "^5.9.3"
+  }
+}

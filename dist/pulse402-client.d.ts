@@ -8,6 +8,7 @@ export function resolveConfig(options?: {}, env?: NodeJS.ProcessEnv): {
     baseUrl: any;
     maxUsdPerCall: number;
     privateKey: string | undefined;
+    apiKey: any;
     signer: any;
     timeoutMs: number;
     fetch: any;
@@ -185,7 +186,7 @@ export const DEFAULT_MAX_USD_PER_CALL: 0.05;
 export const BASE_MAINNET: "eip155:8453";
 export const BASE_USDC: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 export const USDC_DECIMALS: 6;
-export const VERSION: "0.1.0";
+export const VERSION: "0.4.0";
 export namespace ENDPOINTS {
     namespace health {
         let tool: string;
@@ -265,6 +266,54 @@ export namespace ENDPOINTS {
         export { priceUsd_6 as priceUsd };
         let description_6: string;
         export { description_6 as description };
+    }
+    namespace prediction_history {
+        let tool_7: string;
+        export { tool_7 as tool };
+        let method_7: string;
+        export { method_7 as method };
+        let path_7: string;
+        export { path_7 as path };
+        let priceUsd_7: number;
+        export { priceUsd_7 as priceUsd };
+        let description_7: string;
+        export { description_7 as description };
+    }
+    namespace polymarket_wallet {
+        let tool_8: string;
+        export { tool_8 as tool };
+        let method_8: string;
+        export { method_8 as method };
+        let path_8: string;
+        export { path_8 as path };
+        let priceUsd_8: number;
+        export { priceUsd_8 as priceUsd };
+        let description_8: string;
+        export { description_8 as description };
+    }
+    namespace smart_wallets {
+        let tool_9: string;
+        export { tool_9 as tool };
+        let method_9: string;
+        export { method_9 as method };
+        let path_9: string;
+        export { path_9 as path };
+        let priceUsd_9: number;
+        export { priceUsd_9 as priceUsd };
+        let description_9: string;
+        export { description_9 as description };
+    }
+    namespace smart_flow {
+        let tool_10: string;
+        export { tool_10 as tool };
+        let method_10: string;
+        export { method_10 as method };
+        let path_10: string;
+        export { path_10 as path };
+        let priceUsd_10: number;
+        export { priceUsd_10 as priceUsd };
+        let description_10: string;
+        export { description_10 as description };
     }
 }
 export class Pulse402ConfigError extends Error {

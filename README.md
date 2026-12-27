@@ -3,9 +3,11 @@
 [![npm](https://img.shields.io/npm/v/pulse402-agentkit.svg)](https://www.npmjs.com/package/pulse402-agentkit)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-Coinbase **AgentKit** action provider for **[Pulse402](https://api.pulse402.com)**. It lets autonomous agents on Base/EVM buy Solana pump.fun risk signals and Polymarket/Kalshi prediction-market data one call at a time, paying in USDC over [x402](https://www.x402.org/).
+Coinbase **AgentKit** action provider for **[Pulse402](https://api.pulse402.com)**. It lets autonomous agents on Base/EVM buy Solana pump.fun risk signals and Polymarket/Kalshi prediction-market data (spreads, order books, spread history, wallet win rates, smart wallets and whale consensus / smart-money flow) one call at a time, paying in USDC over [x402](https://www.x402.org/), or using a Pulse402 API key (`apiKey` option or `PULSE402_API_KEY`, sent as the `X-API-Key` header). A free API key (10,000 calls/month, 30 calls/min) covers the 4 pump.fun endpoints. A Pro API key ($49/month, no monthly call cap, 300 calls/min) covers all paid endpoints, including prediction markets. Prediction-market endpoints are available via x402 or a Pro API key; free API keys do not cover them. x402 pay-per-call is the default when no API key is set.
 
 ## Actions
+
+Version 0.4.0 exposes 11 actions: the free `pulse402_health` check and all 10 paid Pulse402 endpoints.
 
 AgentKit prefixes action names with the provider class name.
 
@@ -18,6 +20,10 @@ AgentKit prefixes action names with the provider class name.
 | `Pulse402ActionProvider_pulse402_deployer_reputation` | `GET /v1/deployer/{wallet}` | $0.005 USDC |
 | `Pulse402ActionProvider_pulse402_prediction_spreads` | `GET /v1/prediction-markets/spreads` | $0.02 USDC |
 | `Pulse402ActionProvider_pulse402_prediction_orderbook` | `GET /v1/prediction-markets/orderbook/{venue}/{marketId}` | $0.01 USDC |
+| `Pulse402ActionProvider_pulse402_prediction_history` | `GET /v1/prediction-markets/history` | $0.025 USDC |
+| `Pulse402ActionProvider_pulse402_polymarket_wallet` | `GET /v1/prediction-markets/wallet/{address}` | $0.03 USDC |
+| `Pulse402ActionProvider_pulse402_smart_wallets` | `GET /v1/prediction-markets/smart-wallets` | $0.025 USDC |
+| `Pulse402ActionProvider_pulse402_smart_flow` | `GET /v1/prediction-markets/smart-flow` | $0.03 USDC |
 
 Every action returns a JSON string. A successful paid call looks like `{ "ok": true, "http_status": 200, "paid": true, "payment": { "payer", "amount_usd", "transaction", ... }, "data": { ... } }`.
 
@@ -50,6 +56,7 @@ Options:
 | `maxUsdPerCall` | env `PULSE402_MAX_USD_PER_CALL` or `0.05` | Per-call spending cap in USD. |
 | `signerSource` | `"auto"` | `"privateKey"` never uses the AgentKit wallet. `"walletProvider"` never uses a private key. |
 | `timeoutMs` | `30000` | HTTP timeout. |
+| `apiKey` | env `PULSE402_API_KEY` | Optional Pulse402 API key, sent as `X-API-Key`. A free key covers the 4 pump.fun actions; a Pro key covers all paid actions, including prediction markets. If the key does not cover a call, the action falls back to x402 as usual. |
 
 ## Quickstart: AgentKit + LangChain
 
@@ -87,6 +94,8 @@ const result = await agent.invoke({
 });
 console.log(result.messages.at(-1)?.content);
 ```
+
+To use a Pulse402 API key instead of paying per call, set `PULSE402_API_KEY` or pass `pulse402ActionProvider({ apiKey: process.env.PULSE402_API_KEY })`.
 
 To pay from a separate dedicated wallet instead of the agent wallet, set `PULSE402_PRIVATE_KEY` or pass `pulse402ActionProvider({ privateKey: process.env.PULSE402_PRIVATE_KEY })`.
 
@@ -150,6 +159,28 @@ const agent = new Agent({
 
 const result = await run(agent, "Check the deployer reputation of 122eSrW3q186guAdTbXXzdqPYKE2fqBb1F97Hfkn5J8a");
 console.log(result.finalOutput);
+```
+
+## Quick example: Polymarket smart wallets and wallet win rate
+
+```ts
+import { pulse402ActionProvider } from "pulse402-agentkit";
+
+// Pays automatically from PULSE402_PRIVATE_KEY (or the AgentKit EVM wallet) when the action runs.
+const provider = pulse402ActionProvider({ maxUsdPerCall: 0.05 });
+const actions = provider.getActions(walletProvider);
+
+const smartWallets = actions.find((a) => a.name.endsWith("pulse402_smart_wallets"))!;
+console.log(await smartWallets.invoke({ limit: 5, tier: "WHALE_ELITE", sort: "smart_score" }));
+
+const walletProfile = actions.find((a) => a.name.endsWith("pulse402_polymarket_wallet"))!;
+console.log(await walletProfile.invoke({ address: "0x0f6f76ced62a911bccef92f50faaff143854d977" }));
+
+const history = actions.find((a) => a.name.endsWith("pulse402_prediction_history"))!;
+console.log(await history.invoke({ window: "24h", interval: "5m", limit: 50 }));
+
+const smartFlow = actions.find((a) => a.name.endsWith("pulse402_smart_flow"))!;
+console.log(await smartFlow.invoke({ window: "24h", min_wallets: 2, sort: "consensus", limit: 10 }));
 ```
 
 ## Direct usage (without an LLM)

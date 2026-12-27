@@ -1,7 +1,8 @@
 {
   "name": "pulse402-agentkit",
-  "version": "0.1.0",
-  "description": "Coinbase AgentKit action provider for Pulse402 (https://api.pulse402.com): pump.fun risk signals and Polymarket/Kalshi prediction-market data, paid per call via x402 USDC on Base.",
+  "author": "Pedritos11",
+  "version": "0.4.0",
+  "description": "Coinbase AgentKit action provider for Pulse402 (https://api.pulse402.com): pump.fun risk signals and Polymarket/Kalshi prediction-market data. Pay per call via x402 USDC on Base, or use a Pulse402 API key (free tier or Pro).",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -15,7 +16,8 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",

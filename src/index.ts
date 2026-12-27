@@ -9,6 +9,10 @@ export {
   Pulse402DeployerReputationSchema,
   Pulse402PredictionSpreadsSchema,
   Pulse402PredictionOrderbookSchema,
+  Pulse402PredictionHistorySchema,
+  Pulse402PolymarketWalletSchema,
+  Pulse402SmartWalletsSchema,
+  Pulse402SmartFlowSchema,
   PULSE402_ENDPOINTS,
   type Pulse402ActionProviderOptions,
 } from "./pulse402ActionProvider.js";

@@ -57,6 +57,91 @@ export declare const Pulse402PredictionOrderbookSchema: z.ZodObject<{
     limit?: number | undefined;
     window?: "1h" | "6h" | "24h" | "7d" | undefined;
 }>;
+export declare const Pulse402PredictionHistorySchema: z.ZodObject<{
+    pair_id: z.ZodOptional<z.ZodString>;
+    window: z.ZodOptional<z.ZodEnum<["1h", "6h", "24h", "7d", "14d"]>>;
+    interval: z.ZodOptional<z.ZodEnum<["raw", "5m", "15m", "1h"]>>;
+    limit: z.ZodOptional<z.ZodNumber>;
+    category: z.ZodOptional<z.ZodString>;
+    q: z.ZodOptional<z.ZodString>;
+    min_confidence: z.ZodOptional<z.ZodNumber>;
+}, "strip", z.ZodTypeAny, {
+    min_confidence?: number | undefined;
+    category?: string | undefined;
+    limit?: number | undefined;
+    window?: "1h" | "6h" | "24h" | "7d" | "14d" | undefined;
+    pair_id?: string | undefined;
+    interval?: "1h" | "raw" | "5m" | "15m" | undefined;
+    q?: string | undefined;
+}, {
+    min_confidence?: number | undefined;
+    category?: string | undefined;
+    limit?: number | undefined;
+    window?: "1h" | "6h" | "24h" | "7d" | "14d" | undefined;
+    pair_id?: string | undefined;
+    interval?: "1h" | "raw" | "5m" | "15m" | undefined;
+    q?: string | undefined;
+}>;
+export declare const Pulse402PolymarketWalletSchema: z.ZodObject<{
+    address: z.ZodString;
+}, "strip", z.ZodTypeAny, {
+    address: string;
+}, {
+    address: string;
+}>;
+export declare const Pulse402SmartWalletsSchema: z.ZodObject<{
+    limit: z.ZodOptional<z.ZodNumber>;
+    sort: z.ZodOptional<z.ZodEnum<["smart_score", "pnl", "win_rate", "volume", "portfolio_value"]>>;
+    min_win_rate: z.ZodOptional<z.ZodNumber>;
+    min_trades: z.ZodOptional<z.ZodNumber>;
+    min_pnl: z.ZodOptional<z.ZodNumber>;
+    tier: z.ZodOptional<z.ZodEnum<["WHALE_ELITE", "SHARP", "PROFITABLE", "MIXED", "LOSING", "INSUFFICIENT_DATA"]>>;
+    category: z.ZodOptional<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    sort?: "smart_score" | "pnl" | "win_rate" | "volume" | "portfolio_value" | undefined;
+    category?: string | undefined;
+    limit?: number | undefined;
+    min_win_rate?: number | undefined;
+    min_trades?: number | undefined;
+    min_pnl?: number | undefined;
+    tier?: "WHALE_ELITE" | "SHARP" | "PROFITABLE" | "MIXED" | "LOSING" | "INSUFFICIENT_DATA" | undefined;
+}, {
+    sort?: "smart_score" | "pnl" | "win_rate" | "volume" | "portfolio_value" | undefined;
+    category?: string | undefined;
+    limit?: number | undefined;
+    min_win_rate?: number | undefined;
+    min_trades?: number | undefined;
+    min_pnl?: number | undefined;
+    tier?: "WHALE_ELITE" | "SHARP" | "PROFITABLE" | "MIXED" | "LOSING" | "INSUFFICIENT_DATA" | undefined;
+}>;
+export declare const Pulse402SmartFlowSchema: z.ZodObject<{
+    window: z.ZodOptional<z.ZodEnum<["1h", "6h", "24h", "7d", "all"]>>;
+    min_score: z.ZodOptional<z.ZodNumber>;
+    min_tier: z.ZodOptional<z.ZodEnum<["WHALE_ELITE", "SHARP", "PROFITABLE", "MIXED", "LOSING", "INSUFFICIENT_DATA"]>>;
+    min_wallets: z.ZodOptional<z.ZodNumber>;
+    category: z.ZodOptional<z.ZodString>;
+    contrarian_only: z.ZodOptional<z.ZodBoolean>;
+    sort: z.ZodOptional<z.ZodEnum<["net_usd", "wallets", "consensus", "recent_usd"]>>;
+    limit: z.ZodOptional<z.ZodNumber>;
+}, "strip", z.ZodTypeAny, {
+    sort?: "net_usd" | "wallets" | "consensus" | "recent_usd" | undefined;
+    category?: string | undefined;
+    limit?: number | undefined;
+    window?: "1h" | "6h" | "24h" | "7d" | "all" | undefined;
+    min_score?: number | undefined;
+    min_tier?: "WHALE_ELITE" | "SHARP" | "PROFITABLE" | "MIXED" | "LOSING" | "INSUFFICIENT_DATA" | undefined;
+    min_wallets?: number | undefined;
+    contrarian_only?: boolean | undefined;
+}, {
+    sort?: "net_usd" | "wallets" | "consensus" | "recent_usd" | undefined;
+    category?: string | undefined;
+    limit?: number | undefined;
+    window?: "1h" | "6h" | "24h" | "7d" | "all" | undefined;
+    min_score?: number | undefined;
+    min_tier?: "WHALE_ELITE" | "SHARP" | "PROFITABLE" | "MIXED" | "LOSING" | "INSUFFICIENT_DATA" | undefined;
+    min_wallets?: number | undefined;
+    contrarian_only?: boolean | undefined;
+}>;
 export interface Pulse402ActionProviderOptions {
     /**
      * Hex private key of a Base wallet holding USDC used to pay x402 calls.
@@ -78,13 +163,20 @@ export interface Pulse402ActionProviderOptions {
     signerSource?: "auto" | "privateKey" | "walletProvider";
     /** HTTP timeout in milliseconds (default 30000). */
     timeoutMs?: number;
+    /**
+     * Pulse402 API key (free tier or Pro), sent as the X-API-Key header. Defaults to PULSE402_API_KEY.
+     * A free key covers the 4 pump.fun actions within its monthly quota; a Pro key covers all paid
+     * actions, including prediction markets. When the key does not cover a call, the action falls
+     * back to x402 pay-per-call as usual.
+     */
+    apiKey?: string;
 }
 /** Adapt an AgentKit EVM wallet provider to the x402 ClientEvmSigner interface. */
 export declare function signerFromWalletProvider(wp: EvmWalletProvider): Pulse402Signer;
 /**
  * Coinbase AgentKit action provider for Pulse402 (https://api.pulse402.com).
  *
- * Exposes 7 actions: pulse402_health (free) plus the 6 paid x402 endpoints.
+ * Exposes 11 actions: pulse402_health (free) plus the 10 paid endpoints (x402 per call, or a Pulse402 API key).
  * AgentKit prefixes action names with the provider class name, e.g.
  * "Pulse402ActionProvider_pulse402_gatekeeper".
  */
@@ -101,6 +193,10 @@ export declare class Pulse402ActionProvider extends ActionProvider<WalletProvide
     deployerReputation(walletProvider: WalletProvider, args: z.infer<typeof Pulse402DeployerReputationSchema>): Promise<string>;
     predictionSpreads(walletProvider: WalletProvider, args: z.infer<typeof Pulse402PredictionSpreadsSchema>): Promise<string>;
     predictionOrderbook(walletProvider: WalletProvider, args: z.infer<typeof Pulse402PredictionOrderbookSchema>): Promise<string>;
+    predictionHistory(walletProvider: WalletProvider, args: z.infer<typeof Pulse402PredictionHistorySchema>): Promise<string>;
+    polymarketWallet(walletProvider: WalletProvider, args: z.infer<typeof Pulse402PolymarketWalletSchema>): Promise<string>;
+    smartWallets(walletProvider: WalletProvider, args: z.infer<typeof Pulse402SmartWalletsSchema>): Promise<string>;
+    smartFlow(walletProvider: WalletProvider, args: z.infer<typeof Pulse402SmartFlowSchema>): Promise<string>;
     /**
      * Pulse402 payments are signed EIP-712 authorizations for USDC on Base, so any EVM
      * wallet provider can pay regardless of the network it is currently connected to.

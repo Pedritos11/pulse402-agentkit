@@ -19,6 +19,10 @@ const EXPECTED = [
   "pulse402_deployer_reputation",
   "pulse402_prediction_spreads",
   "pulse402_prediction_orderbook",
+  "pulse402_prediction_history",
+  "pulse402_polymarket_wallet",
+  "pulse402_smart_wallets",
+  "pulse402_smart_flow",
 ].map((n) => `Pulse402ActionProvider_${n}`);
 
 const savedEnv = {};
@@ -64,7 +68,7 @@ async function invoke(provider, shortName, args, wallet = noSignerWallet) {
   return JSON.parse(await a.invoke(parsed));
 }
 
-test("getActions returns all 7 Pulse402 actions via AgentKit decorator metadata", async () => {
+test("getActions returns all 11 Pulse402 actions via AgentKit decorator metadata", async () => {
   const provider = pulse402ActionProvider();
   assert.ok(provider instanceof Pulse402ActionProvider);
   const actions = actionsOf(provider);
@@ -115,11 +119,12 @@ test("invalid constructor options fail fast", () => {
   assert.throws(() => pulse402ActionProvider({ baseUrl: "ftp://example.com" }), /http/);
 });
 
-test("pulse402_health works live and reports 6 paid endpoints", async () => {
+test("pulse402_health works live and reports 10 paid endpoints", async () => {
   const out = await invoke(pulse402ActionProvider(), "pulse402_health", {});
   assert.equal(out.ok, true);
   assert.equal(out.data.status, "ok");
-  assert.equal(Object.keys(out.data.endpoints).length, 6);
+  assert.equal(Object.keys(out.data.endpoints).length, 10);
+  assert.equal(out.data.endpoints["GET /v1/prediction-markets/smart-flow"], "$0.03 USDC");
 });
 
 test("paid action without signer returns structured live 402 quote", async () => {
@@ -200,4 +205,249 @@ test("wallet-provider signing also respects the safety cap", async () => {
   const out = await invoke(pulse402ActionProvider({ baseUrl: expensive.url }), "pulse402_pump_regime", {}, wallet);
   assert.equal(out.status, "payment_refused_safety_cap");
   assert.equal(expensive.state.signedPayloads.length, before);
+});
+
+test("new v0.2.0 action schemas match the live parameter names, enums and limits", () => {
+  const provider = pulse402ActionProvider();
+  const hist = action(provider, "pulse402_prediction_history").schema;
+  assert.deepEqual(Object.keys(hist.shape), ["pair_id", "window", "interval", "limit", "category", "q", "min_confidence"]);
+  assert.equal(hist.safeParse({}).success, true);
+  assert.equal(hist.safeParse({ pair_id: "poly:561289|kalshi:KXPRESPERSON-28-JMCE", window: "14d", interval: "15m", limit: 1000, category: "Politics", q: "x", min_confidence: 0.65 }).success, true);
+  assert.equal(hist.safeParse({ window: "30d" }).success, false);
+  assert.equal(hist.safeParse({ interval: "1d" }).success, false);
+  assert.equal(hist.safeParse({ limit: 1001 }).success, false);
+  assert.equal(hist.safeParse({ pair_id: "" }).success, false);
+  assert.equal(hist.safeParse({ min_confidence: 1.2 }).success, false);
+
+  const sw = action(provider, "pulse402_smart_wallets").schema;
+  assert.deepEqual(Object.keys(sw.shape), ["limit", "sort", "min_win_rate", "min_trades", "min_pnl", "tier", "category"]);
+  assert.equal(sw.safeParse({}).success, true);
+  assert.equal(sw.safeParse({ limit: 50, sort: "portfolio_value", min_win_rate: 100, min_trades: 0, min_pnl: -500, tier: "INSUFFICIENT_DATA", category: "Crypto" }).success, true);
+  assert.equal(sw.safeParse({ limit: 51 }).success, false);
+  assert.equal(sw.safeParse({ sort: "roi" }).success, false);
+  assert.equal(sw.safeParse({ tier: "WHALE" }).success, false);
+  assert.equal(sw.safeParse({ min_win_rate: 101 }).success, false);
+  assert.equal(sw.safeParse({ min_trades: -1 }).success, false);
+
+  const pw = action(provider, "pulse402_polymarket_wallet").schema;
+  assert.deepEqual(Object.keys(pw.shape), ["address"]);
+  assert.equal(pw.safeParse({ address: "0x0f6f76ced62a911bccef92f50faaff143854d977" }).success, true);
+  assert.equal(pw.safeParse({ address: "0x0F6F76CED62A911BCCEF92F50FAAFF143854D977" }).success, true);
+  assert.equal(pw.safeParse({ address: "122eSrW3q186guAdTbXXzdqPYKE2fqBb1F97Hfkn5J8a" }).success, false);
+  assert.equal(pw.safeParse({ address: "0x1234" }).success, false);
+  assert.equal(pw.safeParse({}).success, false);
+});
+
+test("action descriptions match the live remote MCP tool descriptions", async (t) => {
+  let live;
+  try {
+    const res = await fetch("https://api.pulse402.com/mcp", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+    });
+    const text = await res.text();
+    const jsonText = text.trimStart().startsWith("{") ? text : text.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5)).join("");
+    live = JSON.parse(jsonText).result.tools;
+  } catch (err) {
+    t.skip("live remote MCP not reachable: " + (err?.message ?? err));
+    return;
+  }
+  const actions = actionsOf(pulse402ActionProvider());
+  assert.deepEqual(actions.map((a) => a.name.replace("Pulse402ActionProvider_", "")).sort(), live.map((x) => x.name).sort());
+  for (const lt of live) {
+    const a = actions.find((x) => x.name === "Pulse402ActionProvider_" + lt.name);
+    assert.equal(a.description, lt.description, lt.name + " description");
+    const liveProps = Object.keys(lt.inputSchema.properties ?? {});
+    assert.deepEqual(Object.keys(a.schema.shape), liveProps, lt.name + " parameter names");
+  }
+});
+
+test("new v0.2.0 actions without signer return live 402 quotes with the live prices", async () => {
+  const provider = pulse402ActionProvider();
+  const hist = await invoke(provider, "pulse402_prediction_history", { window: "24h", interval: "5m", limit: 3 });
+  assert.equal(hist.status, "payment_required");
+  assert.equal(hist.endpoint, "GET /v1/prediction-markets/history");
+  assert.equal(hist.payment_required.price_usd, 0.025);
+  assert.equal(hist.payment_required.amount_atomic, "25000");
+  assert.match(hist.url, /\/v1\/prediction-markets\/history\?window=24h&interval=5m&limit=3$/);
+
+  const sw = await invoke(provider, "pulse402_smart_wallets", { limit: 3, tier: "WHALE_ELITE" });
+  assert.equal(sw.status, "payment_required");
+  assert.equal(sw.endpoint, "GET /v1/prediction-markets/smart-wallets");
+  assert.equal(sw.payment_required.price_usd, 0.025);
+  assert.match(sw.url, /\/v1\/prediction-markets\/smart-wallets\?limit=3&tier=WHALE_ELITE$/);
+
+  const pw = await invoke(provider, "pulse402_polymarket_wallet", { address: "0x0f6f76ced62a911bccef92f50faaff143854d977" });
+  assert.equal(pw.status, "payment_required");
+  assert.equal(pw.endpoint, "GET /v1/prediction-markets/wallet/{address}");
+  assert.equal(pw.payment_required.price_usd, 0.03);
+  assert.equal(pw.payment_required.amount_atomic, "30000");
+  assert.match(pw.url, /\/v1\/prediction-markets\/wallet\/0x0f6f76ced62a911bccef92f50faaff143854d977$/);
+});
+
+test("new v0.2.0 actions pay and deliver 200 against the mock (private key and AgentKit wallet)", async () => {
+  const pk = generatePrivateKey();
+  const provider = pulse402ActionProvider({ privateKey: pk, baseUrl: cheap.url });
+  const hist = await invoke(provider, "pulse402_prediction_history", { pair_id: "poly:561289|kalshi:KXPRESPERSON-28-JMCE", window: "7d", interval: "1h", limit: 50, category: "Politics", q: "president", min_confidence: 0.7 });
+  assert.equal(hist.ok, true, JSON.stringify(hist));
+  assert.equal(hist.data.path, "/v1/prediction-markets/history");
+  assert.deepEqual(hist.data.query, { pair_id: "poly:561289|kalshi:KXPRESPERSON-28-JMCE", window: "7d", interval: "1h", limit: "50", category: "Politics", q: "president", min_confidence: "0.7" });
+
+  const sw = await invoke(provider, "pulse402_smart_wallets", { limit: 10, sort: "win_rate", min_win_rate: 60, min_trades: 20, min_pnl: 1000, tier: "SHARP", category: "Sports" });
+  assert.equal(sw.ok, true, JSON.stringify(sw));
+  assert.equal(sw.data.path, "/v1/prediction-markets/smart-wallets");
+  assert.deepEqual(sw.data.query, { limit: "10", sort: "win_rate", min_win_rate: "60", min_trades: "20", min_pnl: "1000", tier: "SHARP", category: "Sports" });
+
+  const account = privateKeyToAccount(pk);
+  const wallet = new ViemWalletProvider(createWalletClient({ account, chain: base, transport: http("https://mainnet.base.org") }));
+  const pw = await invoke(pulse402ActionProvider({ baseUrl: cheap.url }), "pulse402_polymarket_wallet", { address: "0x0f6f76ced62a911bccef92f50faaff143854d977" }, wallet);
+  assert.equal(pw.ok, true, JSON.stringify(pw));
+  assert.equal(pw.paid, true);
+  assert.equal(pw.data.path, "/v1/prediction-markets/wallet/0x0f6f76ced62a911bccef92f50faaff143854d977");
+  assert.equal(pw.payment.payer.toLowerCase(), account.address.toLowerCase());
+});
+
+test("new v0.2.0 actions respect the safety cap", async () => {
+  const before = expensive.state.signedPayloads.length;
+  const provider = pulse402ActionProvider({ privateKey: generatePrivateKey(), baseUrl: expensive.url });
+  for (const [name, args] of [
+    ["pulse402_prediction_history", {}],
+    ["pulse402_smart_wallets", {}],
+    ["pulse402_polymarket_wallet", { address: "0x0f6f76ced62a911bccef92f50faaff143854d977" }],
+  ]) {
+    const out = await invoke(provider, name, args);
+    assert.equal(out.status, "payment_refused_safety_cap", name);
+    assert.equal(out.signed, false, name);
+  }
+  assert.equal(expensive.state.signedPayloads.length, before);
+});
+
+test("package version is 0.4.0 and smart_flow is exported", async () => {
+  const client = await import("../dist/pulse402-client.js");
+  assert.equal(client.VERSION, "0.4.0");
+  assert.equal(Object.keys(client.ENDPOINTS).length, 11);
+  assert.equal(client.ENDPOINTS.smart_flow.path, "/v1/prediction-markets/smart-flow");
+  assert.equal(client.ENDPOINTS.smart_flow.priceUsd, 0.03);
+  const idx = await import("../dist/index.js");
+  assert.equal(typeof idx.Pulse402SmartFlowSchema.safeParse, "function");
+  assert.equal(idx.PULSE402_ENDPOINTS.smart_flow.tool, "pulse402_smart_flow");
+});
+
+test("new v0.3.0 pulse402_smart_flow action schema matches the live parameter names, enums and limits", () => {
+  const provider = pulse402ActionProvider();
+  const sf = action(provider, "pulse402_smart_flow").schema;
+  assert.deepEqual(Object.keys(sf.shape), ["window", "min_score", "min_tier", "min_wallets", "category", "contrarian_only", "sort", "limit"]);
+  assert.equal(sf.safeParse({}).success, true);
+  assert.equal(sf.safeParse({ window: "all", min_score: 0, min_tier: "INSUFFICIENT_DATA", min_wallets: 1, category: "Crypto", contrarian_only: false, sort: "net_usd", limit: 50 }).success, true);
+  assert.equal(sf.safeParse({ window: "7d", min_score: 100, min_tier: "WHALE_ELITE", min_wallets: 50, contrarian_only: true, sort: "recent_usd", limit: 1 }).success, true);
+  assert.equal(sf.safeParse({ window: "30d" }).success, false);
+  assert.equal(sf.safeParse({ window: "14d" }).success, false);
+  assert.equal(sf.safeParse({ sort: "pnl" }).success, false);
+  assert.equal(sf.safeParse({ min_tier: "WHALE" }).success, false);
+  assert.equal(sf.safeParse({ min_score: 101 }).success, false);
+  assert.equal(sf.safeParse({ min_score: -1 }).success, false);
+  assert.equal(sf.safeParse({ min_score: 50.5 }).success, false);
+  assert.equal(sf.safeParse({ min_wallets: 0 }).success, false);
+  assert.equal(sf.safeParse({ min_wallets: 51 }).success, false);
+  assert.equal(sf.safeParse({ limit: 51 }).success, false);
+  assert.equal(sf.safeParse({ limit: 0 }).success, false);
+  assert.equal(sf.safeParse({ contrarian_only: "true" }).success, false);
+  assert.equal(sf.safeParse({ category: "x".repeat(65) }).success, false);
+});
+
+test("new v0.3.0 pulse402_smart_flow without signer returns a live 402 quote at $0.03 with serialized params", async () => {
+  const provider = pulse402ActionProvider();
+  const sf = await invoke(provider, "pulse402_smart_flow", { window: "24h", min_score: 60, min_tier: "SHARP", min_wallets: 2, category: "Sports", contrarian_only: true, sort: "consensus", limit: 5 });
+  assert.equal(sf.status, "payment_required");
+  assert.equal(sf.dry_run, true);
+  assert.equal(sf.endpoint, "GET /v1/prediction-markets/smart-flow");
+  assert.equal(sf.payment_required.price_usd, 0.03);
+  assert.equal(sf.payment_required.amount_atomic, "30000");
+  assert.equal(sf.payment_required.network, "eip155:8453");
+  assert.match(sf.url, /\/v1\/prediction-markets\/smart-flow\?window=24h&min_score=60&min_tier=SHARP&min_wallets=2&category=Sports&contrarian_only=true&sort=consensus&limit=5$/);
+
+  const plain = await invoke(provider, "pulse402_smart_flow", {});
+  assert.equal(plain.status, "payment_required");
+  assert.match(plain.url, /\/v1\/prediction-markets\/smart-flow$/);
+});
+
+test("new v0.3.0 pulse402_smart_flow pays and delivers 200 against the mock (private key and AgentKit wallet)", async () => {
+  const pk = generatePrivateKey();
+  const provider = pulse402ActionProvider({ privateKey: pk, baseUrl: cheap.url });
+  const sf = await invoke(provider, "pulse402_smart_flow", { window: "7d", min_score: 70, min_tier: "WHALE_ELITE", min_wallets: 3, category: "Politics", contrarian_only: false, sort: "recent_usd", limit: 10 });
+  assert.equal(sf.ok, true, JSON.stringify(sf));
+  assert.equal(sf.http_status, 200);
+  assert.equal(sf.paid, true);
+  assert.equal(sf.data.path, "/v1/prediction-markets/smart-flow");
+  assert.deepEqual(sf.data.query, { window: "7d", min_score: "70", min_tier: "WHALE_ELITE", min_wallets: "3", category: "Politics", contrarian_only: "false", sort: "recent_usd", limit: "10" });
+
+  const account = privateKeyToAccount(pk);
+  const wallet = new ViemWalletProvider(createWalletClient({ account, chain: base, transport: http("https://mainnet.base.org") }));
+  const viaWallet = await invoke(pulse402ActionProvider({ baseUrl: cheap.url }), "pulse402_smart_flow", { min_wallets: 2, contrarian_only: true }, wallet);
+  assert.equal(viaWallet.ok, true, JSON.stringify(viaWallet));
+  assert.equal(viaWallet.paid, true);
+  assert.equal(viaWallet.data.path, "/v1/prediction-markets/smart-flow");
+  assert.deepEqual(viaWallet.data.query, { min_wallets: "2", contrarian_only: "true" });
+  assert.equal(viaWallet.payment.payer.toLowerCase(), account.address.toLowerCase());
+});
+
+test("new v0.3.0 pulse402_smart_flow respects the safety cap", async () => {
+  const before = expensive.state.signedPayloads.length;
+  const provider = pulse402ActionProvider({ privateKey: generatePrivateKey(), baseUrl: expensive.url });
+  const out = await invoke(provider, "pulse402_smart_flow", {});
+  assert.equal(out.status, "payment_refused_safety_cap");
+  assert.equal(out.signed, false);
+  assert.equal(expensive.state.signedPayloads.length, before);
+});
+
+// --- v0.4.0: optional API key ---
+import { startKeyMock } from "./mock-apikey-server.js";
+
+function actionByName(provider, wp, suffix) {
+  return provider.getActions(wp).find((a) => a.name.endsWith(suffix));
+}
+
+test("v0.4.0 apiKey option / PULSE402_API_KEY is sent as X-API-Key (Pro key returns data without paying)", async () => {
+  const mock = await startKeyMock();
+  try {
+    const p1 = pulse402ActionProvider({ baseUrl: mock.url, apiKey: "p402_test_pro" });
+    const out = JSON.parse(await actionByName(p1, noSignerWallet, "pulse402_prediction_spreads").invoke({}));
+    assert.equal(out.http_status, 200);
+    assert.equal(out.paid, false);
+    process.env.PULSE402_API_KEY = "p402_test_pro";
+    const p2 = pulse402ActionProvider({ baseUrl: mock.url });
+    const out2 = JSON.parse(await actionByName(p2, noSignerWallet, "pulse402_pump_regime").invoke({}));
+    delete process.env.PULSE402_API_KEY;
+    assert.equal(out2.http_status, 200);
+    assert.ok(mock.state.requests.every((r) => r.key === "p402_test_pro" && r.signed === false));
+  } finally {
+    delete process.env.PULSE402_API_KEY;
+    await mock.close();
+  }
+});
+
+test("v0.4.0 free API key: pump.fun action returns data, prediction action falls back to x402 quote", async () => {
+  const mock = await startKeyMock();
+  try {
+    const p = pulse402ActionProvider({ baseUrl: mock.url, apiKey: "p402_test_free" });
+    const a = JSON.parse(await actionByName(p, noSignerWallet, "pulse402_pump_regime").invoke({}));
+    assert.equal(a.http_status, 200);
+    const b = JSON.parse(await actionByName(p, noSignerWallet, "pulse402_smart_flow").invoke({}));
+    assert.equal(b.status, "payment_required");
+  } finally {
+    await mock.close();
+  }
+});
+
+test("v0.4.0 without API key no X-API-Key header is sent", async () => {
+  const mock = await startKeyMock();
+  try {
+    const p = pulse402ActionProvider({ baseUrl: mock.url });
+    const a = JSON.parse(await actionByName(p, noSignerWallet, "pulse402_pump_regime").invoke({}));
+    assert.equal(a.status, "payment_required");
+    assert.ok(mock.state.requests.every((r) => r.key === null));
+  } finally {
+    await mock.close();
+  }
 });

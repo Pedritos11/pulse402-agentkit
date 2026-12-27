@@ -27,6 +27,10 @@ AgentKit prefixes action names with the provider class name.
 
 Every action returns a JSON string. A successful paid call looks like `{ "ok": true, "http_status": 200, "paid": true, "payment": { "payer", "amount_usd", "transaction", ... }, "data": { ... } }`.
 
+## Free sample dataset
+
+1,000 pump.fun launches with point-in-time deployer history, early-buyer features and a graduation label, free on Hugging Face: [Pedritos11/pulse402-pumpfun-sample](https://huggingface.co/datasets/Pedritos11/pulse402-pumpfun-sample)
+
 ## Install
 
 ```bash

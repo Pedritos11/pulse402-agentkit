@@ -186,7 +186,7 @@ export const DEFAULT_MAX_USD_PER_CALL: 0.05;
 export const BASE_MAINNET: "eip155:8453";
 export const BASE_USDC: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 export const USDC_DECIMALS: 6;
-export const VERSION: "0.4.0";
+export const VERSION: "0.4.1";
 export namespace ENDPOINTS {
     namespace health {
         let tool: string;

@@ -3,11 +3,11 @@
 [![npm](https://img.shields.io/npm/v/pulse402-agentkit.svg)](https://www.npmjs.com/package/pulse402-agentkit)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-Coinbase **AgentKit** action provider for **[Pulse402](https://api.pulse402.com)**. It lets autonomous agents on Base/EVM buy Solana pump.fun risk signals and Polymarket/Kalshi prediction-market data (spreads, order books, spread history, wallet win rates, smart wallets and whale consensus / smart-money flow) one call at a time, paying in USDC over [x402](https://www.x402.org/), or using a Pulse402 API key (`apiKey` option or `PULSE402_API_KEY`, sent as the `X-API-Key` header). A free API key (10,000 calls/month, 30 calls/min) covers the 4 pump.fun endpoints. A Pro API key ($49/month, no monthly call cap, 300 calls/min) covers all paid endpoints, including prediction markets. Prediction-market endpoints are available via x402 or a Pro API key; free API keys do not cover them. x402 pay-per-call is the default when no API key is set.
+Coinbase **AgentKit** action provider for **[Pulse402](https://api.pulse402.com)**. It lets autonomous agents on Base/EVM buy Solana pump.fun risk signals and Polymarket/Kalshi prediction-market data (spreads, order books, spread history, wallet win rates, smart wallets and whale consensus / smart-money flow) one call at a time, paying in USDC over [x402](https://www.x402.org/), or using a Pulse402 API key (`apiKey` option or `PULSE402_API_KEY`, sent as the `X-API-Key` header). A free API key covers the 4 pump.fun endpoints (10,000 calls/month, 30 calls/min) and, from a separate pool, the 6 prediction-market endpoints (1,000 calls/month, 10 calls/min). A Pro API key ($49/month, no monthly call cap, 300 calls/min) covers all paid endpoints, including prediction markets. When a free pool is used up, calls fall back to x402. x402 pay-per-call is the default when no API key is set.
 
 ## Actions
 
-Version 0.4.0 exposes 11 actions: the free `pulse402_health` check and all 10 paid Pulse402 endpoints.
+Version 0.4.1 exposes 11 actions: the free `pulse402_health` check and all 10 paid Pulse402 endpoints.
 
 AgentKit prefixes action names with the provider class name.
 
@@ -60,7 +60,7 @@ Options:
 | `maxUsdPerCall` | env `PULSE402_MAX_USD_PER_CALL` or `0.05` | Per-call spending cap in USD. |
 | `signerSource` | `"auto"` | `"privateKey"` never uses the AgentKit wallet. `"walletProvider"` never uses a private key. |
 | `timeoutMs` | `30000` | HTTP timeout. |
-| `apiKey` | env `PULSE402_API_KEY` | Optional Pulse402 API key, sent as `X-API-Key`. A free key covers the 4 pump.fun actions; a Pro key covers all paid actions, including prediction markets. If the key does not cover a call, the action falls back to x402 as usual. |
+| `apiKey` | env `PULSE402_API_KEY` | Optional Pulse402 API key, sent as `X-API-Key`. A free key covers the 4 pump.fun actions and the 6 prediction-market actions, with separate quotas; a Pro key covers all paid actions. If the key does not cover a call, the action falls back to x402 as usual. |
 
 ## Quickstart: AgentKit + LangChain
 

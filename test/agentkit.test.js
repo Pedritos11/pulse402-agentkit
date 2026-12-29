@@ -323,9 +323,9 @@ test("new v0.2.0 actions respect the safety cap", async () => {
   assert.equal(expensive.state.signedPayloads.length, before);
 });
 
-test("package version is 0.4.0 and smart_flow is exported", async () => {
+test("package version is 0.4.1 and smart_flow is exported", async () => {
   const client = await import("../dist/pulse402-client.js");
-  assert.equal(client.VERSION, "0.4.0");
+  assert.equal(client.VERSION, "0.4.1");
   assert.equal(Object.keys(client.ENDPOINTS).length, 11);
   assert.equal(client.ENDPOINTS.smart_flow.path, "/v1/prediction-markets/smart-flow");
   assert.equal(client.ENDPOINTS.smart_flow.priceUsd, 0.03);
@@ -427,7 +427,7 @@ test("v0.4.0 apiKey option / PULSE402_API_KEY is sent as X-API-Key (Pro key retu
   }
 });
 
-test("v0.4.0 free API key: pump.fun action returns data, prediction action falls back to x402 quote", async () => {
+test("v0.4.0 free API key: pump.fun action returns data, used-up prediction pool falls back to x402 quote", async () => {
   const mock = await startKeyMock();
   try {
     const p = pulse402ActionProvider({ baseUrl: mock.url, apiKey: "p402_test_free" });

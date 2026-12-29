@@ -151,7 +151,7 @@ export class Pulse402ActionProvider extends ActionProvider {
             maxUsdPerCall: this.options.maxUsdPerCall,
             timeoutMs: this.options.timeoutMs,
             apiKey: this.options.apiKey,
-            userAgent: "pulse402-agentkit/0.4.0",
+            userAgent: "pulse402-agentkit/0.4.1",
         };
         const envCfg = resolveConfig({
             ...base,

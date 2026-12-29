@@ -165,8 +165,8 @@ export interface Pulse402ActionProviderOptions {
     timeoutMs?: number;
     /**
      * Pulse402 API key (free tier or Pro), sent as the X-API-Key header. Defaults to PULSE402_API_KEY.
-     * A free key covers the 4 pump.fun actions within its monthly quota; a Pro key covers all paid
-     * actions, including prediction markets. When the key does not cover a call, the action falls
+     * A free key covers the 4 pump.fun actions and the 6 prediction-market actions within separate
+     * monthly quotas; a Pro key covers all paid actions. When the key does not cover a call, the action falls
      * back to x402 pay-per-call as usual.
      */
     apiKey?: string;
